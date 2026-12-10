@@ -1,0 +1,159 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Rede de segurança global: nega qualquer acesso não declarado
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitivas globais de validação
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Somente a autora proprietária verificada pode publicar ou gerenciar artigos
+    function isOwnerAuthor() {
+      return request.auth != null
+        && request.auth.token.email == 'silenealessandra@hotmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isAllowedCategory(cat) {
+      return cat in ['Reflexões', 'Cotidiano', 'Livros', 'Estudos'];
+    }
+
+    function isAllowedCoverImage(path) {
+      return path in [
+        '/src/assets/images/hero_mulheres_sucesso_1796777296829.jpg',
+        '/src/assets/images/post_mulheres_negras_1796777296934.jpg',
+        '/src/assets/images/post_mulheres_criatividade_1796777297678.jpg',
+        '/src/assets/images/post_mulheres_leitura_1796777297952.jpg',
+        '/src/assets/images/post_mulheres_estudos_1796777298327.jpg'
+      ];
+    }
+
+    // Blueprint de validação: Artigos (exclusivo da autora proprietária)
+    function isValidArticle(data) {
+      return data.keys().hasAll([
+          'authorName',
+          'title',
+          'subtitle',
+          'excerpt',
+          'category',
+          'coverImage',
+          'coverAlt',
+          'coverCaption',
+          'body',
+          'authorNote',
+          'readTime',
+          'publishedAt',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'authorName',
+          'title',
+          'subtitle',
+          'excerpt',
+          'category',
+          'coverImage',
+          'coverAlt',
+          'coverCaption',
+          'body',
+          'authorNote',
+          'readTime',
+          'publishedAt',
+          'createdAt'
+        ])
+        && data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 60
+        && data.title is string && data.title.size() >= 8 && data.title.size() <= 140
+        && data.subtitle is string && data.subtitle.size() >= 10 && data.subtitle.size() <= 200
+        && data.excerpt is string && data.excerpt.size() >= 20 && data.excerpt.size() <= 320
+        && data.category is string && isAllowedCategory(data.category)
+        && data.coverImage is string && isAllowedCoverImage(data.coverImage)
+        && data.coverAlt is string && data.coverAlt.size() >= 10 && data.coverAlt.size() <= 220
+        && data.coverCaption is string && data.coverCaption.size() >= 5 && data.coverCaption.size() <= 180
+        && data.body is string && data.body.size() >= 120 && data.body.size() <= 6000
+        && data.authorNote is string && data.authorNote.size() <= 400
+        && data.readTime is string && data.readTime.size() >= 5 && data.readTime.size() <= 30
+        && data.publishedAt is string && data.publishedAt.size() >= 5 && data.publishedAt.size() <= 40
+        && data.createdAt == request.time;
+    }
+
+    // Blueprint de validação: Comentários Públicos (leitores sem login)
+    function isValidComment(data) {
+      return data.keys().hasAll(['articleId', 'authorName', 'text', 'dateLabel', 'createdAt'])
+        && data.keys().hasOnly(['articleId', 'authorName', 'text', 'dateLabel', 'createdAt'])
+        && isValidId(data.articleId)
+        && data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 60
+        && data.text is string && data.text.size() >= 4 && data.text.size() <= 1000
+        && data.dateLabel is string && data.dateLabel.size() >= 3 && data.dateLabel.size() <= 40
+        && data.createdAt == request.time;
+    }
+
+    // Blueprint de validação: Contadores de Reações
+    function isValidReactionCounter(data) {
+      return data.keys().hasAll(['loved', 'relatable', 'inspired', 'updatedAt'])
+        && data.keys().hasOnly(['loved', 'relatable', 'inspired', 'updatedAt'])
+        && data.loved is int && data.loved >= 0 && data.loved <= 1000000
+        && data.relatable is int && data.relatable >= 0 && data.relatable <= 1000000
+        && data.inspired is int && data.inspired >= 0 && data.inspired <= 1000000
+        && data.updatedAt == request.time;
+    }
+
+    function isValidReactionCreate(data) {
+      return isValidReactionCounter(data)
+        && data.loved <= 1
+        && data.relatable <= 1
+        && data.inspired <= 1
+        && (data.loved + data.relatable + data.inspired) == 1;
+    }
+
+    function isSingleStepDelta(nextVal, prevVal) {
+      return nextVal == prevVal || nextVal == prevVal + 1 || (prevVal > 0 && nextVal == prevVal - 1);
+    }
+
+    function isValidReactionUpdate() {
+      return isValidReactionCounter(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['loved', 'relatable', 'inspired', 'updatedAt'])
+        && isSingleStepDelta(incoming().loved, existing().loved)
+        && isSingleStepDelta(incoming().relatable, existing().relatable)
+        && isSingleStepDelta(incoming().inspired, existing().inspired);
+    }
+
+    // Coleção de artigos: leitura pública; escrita e exclusão apenas pela autora proprietária
+    match /articles/{articleId} {
+      allow get: if isValidId(articleId);
+      allow list: if true;
+      allow create: if isValidId(articleId) && isOwnerAuthor() && isValidArticle(incoming());
+      allow update: if false;
+      allow delete: if isValidId(articleId) && isOwnerAuthor();
+    }
+
+    // Coleção de comentários: leitura e criação pública sem login; moderação pela autora
+    match /comments/{commentId} {
+      allow get: if isValidId(commentId);
+      allow list: if true;
+      allow create: if isValidId(commentId) && isValidComment(incoming());
+      allow update: if false;
+      allow delete: if isValidId(commentId) && isOwnerAuthor();
+    }
+
+    // Coleção de reações agregadas por artigo
+    match /reactions/{articleId} {
+      allow get: if isValidId(articleId);
+      allow list: if false;
+      allow create: if isValidId(articleId) && isValidReactionCreate(incoming());
+      allow update: if isValidId(articleId) && isValidReactionUpdate();
+      allow delete: if false;
+    }
+  }
+}

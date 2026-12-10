@@ -1,0 +1,179 @@
+{
+  "entities": {
+    "Article": {
+      "title": "Article",
+      "description": "Artigo escrito exclusivamente pela autora proprietária do blog (silenealessandra@hotmail.com) autenticada via Google, com leitura pública.",
+      "type": "object",
+      "properties": {
+        "authorName": {
+          "type": "string",
+          "description": "Nome ou assinatura pública da pessoa autora.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "title": {
+          "type": "string",
+          "description": "Título do artigo.",
+          "minLength": 8,
+          "maxLength": 140
+        },
+        "subtitle": {
+          "type": "string",
+          "description": "Subtítulo editorial do artigo.",
+          "minLength": 10,
+          "maxLength": 200
+        },
+        "excerpt": {
+          "type": "string",
+          "description": "Resumo breve exibido nos cartões da página inicial.",
+          "minLength": 20,
+          "maxLength": 320
+        },
+        "category": {
+          "type": "string",
+          "description": "Categoria temática alinhada à proposta do blog.",
+          "enum": ["Reflexões", "Cotidiano", "Livros", "Estudos"]
+        },
+        "coverImage": {
+          "type": "string",
+          "description": "Caminho local da imagem editorial associada ao tema.",
+          "minLength": 10,
+          "maxLength": 200
+        },
+        "coverAlt": {
+          "type": "string",
+          "description": "Texto alternativo descritivo da imagem de capa.",
+          "minLength": 10,
+          "maxLength": 220
+        },
+        "coverCaption": {
+          "type": "string",
+          "description": "Legenda editorial da imagem de capa.",
+          "minLength": 5,
+          "maxLength": 180
+        },
+        "body": {
+          "type": "string",
+          "description": "Corpo formatado do artigo separado por quebras de linha duplas.",
+          "minLength": 120,
+          "maxLength": 6000
+        },
+        "authorNote": {
+          "type": "string",
+          "description": "Nota opcional de bastidores exibida na aba Nota Sem Filtro.",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "readTime": {
+          "type": "string",
+          "description": "Tempo estimado de leitura formatado em português.",
+          "minLength": 5,
+          "maxLength": 30
+        },
+        "publishedAt": {
+          "type": "string",
+          "description": "Data de publicação formatada para exibição.",
+          "minLength": 5,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp do servidor Firestore no momento da publicação."
+        }
+      },
+      "required": [
+        "authorName",
+        "title",
+        "subtitle",
+        "excerpt",
+        "category",
+        "coverImage",
+        "coverAlt",
+        "coverCaption",
+        "body",
+        "authorNote",
+        "readTime",
+        "publishedAt",
+        "createdAt"
+      ]
+    },
+    "Comment": {
+      "title": "Comment",
+      "description": "Comentário público publicado por leitores sem necessidade de login.",
+      "type": "object",
+      "properties": {
+        "articleId": {
+          "type": "string",
+          "description": "ID do artigo comentado (editorial ou comunitário).",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Nome público do leitor.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "text": {
+          "type": "string",
+          "description": "Conteúdo do comentário respeitando o limite de palavras.",
+          "minLength": 4,
+          "maxLength": 1000
+        },
+        "dateLabel": {
+          "type": "string",
+          "description": "Data legível da postagem do comentário.",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp do servidor Firestore no momento do comentário."
+        }
+      },
+      "required": ["articleId", "authorName", "text", "dateLabel", "createdAt"]
+    },
+    "ReactionCounter": {
+      "title": "ReactionCounter",
+      "description": "Contadores compartilhados de reações por artigo.",
+      "type": "object",
+      "properties": {
+        "loved": {
+          "type": "number",
+          "description": "Total de reações Amei."
+        },
+        "relatable": {
+          "type": "number",
+          "description": "Total de reações Me identifiquei."
+        },
+        "inspired": {
+          "type": "number",
+          "description": "Total de reações Me inspirou."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp do servidor Firestore da última atualização."
+        }
+      },
+      "required": ["loved", "relatable", "inspired", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/articles/{articleId}": {
+      "schema": { "$ref": "#/entities/Article" },
+      "description": "Artigos escritos e publicados pelos leitores sem login."
+    },
+    "/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/Comment" },
+      "description": "Comentários públicos vinculados a qualquer artigo do blog."
+    },
+    "/reactions/{articleId}": {
+      "schema": { "$ref": "#/entities/ReactionCounter" },
+      "description": "Contadores públicos de reações por artigo."
+    }
+  }
+}

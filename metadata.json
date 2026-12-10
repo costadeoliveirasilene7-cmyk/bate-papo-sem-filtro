@@ -1,0 +1,6 @@
+{
+  "name": "Bate Papo Sem Filtro",
+  "description": "Blog pessoal editorial de Alessandra Costa de Oliveira com reflexões sem filtro, cotidiano, livros, estudos e conversas acolhedoras.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
